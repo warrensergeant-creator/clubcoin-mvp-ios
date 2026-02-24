@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ClubCoin - Win 1 Bitcoin Every Month</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif; -webkit-font-smoothing: antialiased; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes goldShimmer { 0% { background-position: -200% center; } 100% { background-position: 200% center; } }
+@keyframes pulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+</style>
+<script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useEffect, useCallback, useRef } = React;
+
+// ============================================================
+// ClubCoin MVP iOS App Prototype - Premium Design v3
+// Light theme, metallic gold shimmer, flat icons, grid bg
+// ============================================================
+
+const ORANGE = "#FF641A";
+const BG = "#F7F7FA";
+const WHITE = "#FFFFFF";
+const CARD_BG = "#FFFFFF";
+const CARD_BD = "#E8E8EE";
+const GREEN = "#22C55E";
+const RED = "#EF4444";
+const GOLD = "#FFD700";
+const TXT = "#111118";
+const TXT2 = "#6B7280";
+const BTC_PRICE = 96847;
+
+// SVG Logo component - golden crystal "C"
+function ClubCoinLogo({ size = 120 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#B8860B" />
+          <stop offset="25%" stopColor="#FFD700" />
+          <stop offset="50%" stopColor="#FFF8DC" />
+          <stop offset="75%" stopColor="#FFD700" />
+          <stop offset="100%" stopColor="#B8860B" />
+        </linearGradient>
+        <linearGradient id="goldGrad2" x1="100%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stopColor="#DAA520" />
+          <stop offset="50%" stopColor="#FFD700" />
+          <stop offset="100%" stopColor="#B8860B" />
+        </linearGradient>
+        <filter id="glow">
+          <feGaussianBlur stdDeviation="3" result="blur" />
+          <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+        </filter>
+      </defs>
+      <circle cx="100" cy="100" r="90" fill="url(#goldGrad)" opacity="0.15" />
+      <circle cx="100" cy="100" r="75" fill="none" stroke="url(#goldGrad)" strokeWidth="3" opacity="0.4" />
+      <text x="100" y="130" textAnchor="middle" fontFamily="Georgia, serif" fontSize="120" fontWeight="bold" fill="url(#goldGrad)" filter="url(#glow)">C</text>
+      <line x1="65" y1="50" x2="80" y2="70" stroke="#FFD700" strokeWidth="1" opacity="0.3" />
+      <line x1="135" y1="50" x2="120" y2="70" stroke="#FFD700" strokeWidth="1" opacity="0.3" />
+      <line x1="60" y1="130" x2="80" y2="115" stroke="#FFD700" strokeWidth="1" opacity="0.3" />
+      <line x1="140" y1="130" x2="120" y2="115" stroke="#FFD700" strokeWidth="1" opacity="0.3" />
+    </svg>
+  );
+}
+
+const STATUS_COLORS = { Diamond: "#818CF8", Gold: "#F59E0B", Silver: "#9CA3AF", Bronze: "#D97706" };
+
+const ALL_QUESTIONS = [
+  { q: "What is the maximum supply of Bitcoin?", a: "21 million", opts: ["21 million", "100 million", "18 million", "Unlimited"] },
+  { q: "Who created Bitcoin?", a: "Satoshi Nakamoto", opts: ["Satoshi Nakamoto", "Vitalik Buterin", "Elon Musk", "Nick Szabo"] },
+  { q: "What year was Bitcoin launched?", a: "2009", opts: ["2009", "2008", "2010", "2011"] },
+  { q: "What is a Bitcoin halving?", a: "Block reward is cut in half", opts: ["Block reward is cut in half", "Bitcoin price doubles", "Mining difficulty halves", "Transaction fees double"] },
+  { q: "What consensus mechanism does Bitcoin use?", a: "Proof of Work", opts: ["Proof of Work", "Proof of Stake", "Delegated Proof of Stake", "Proof of Authority"] },
+  { q: "What is the smallest unit of Bitcoin called?", a: "Satoshi", opts: ["Satoshi", "Wei", "Gwei", "Finney"] },
+  { q: "How many satoshis are in one Bitcoin?", a: "100 million", opts: ["100 million", "1 million", "10 million", "1 billion"] },
+  { q: "What is a Bitcoin block time (approx)?", a: "10 minutes", opts: ["10 minutes", "1 minute", "30 minutes", "1 hour"] },
+  { q: "What does KYC stand for?", a: "Know Your Customer", opts: ["Know Your Customer", "Keep Your Crypto", "Key Yield Certificate", "Know Your Coin"] },
+  { q: "What is a private key used for?", a: "Signing transactions", opts: ["Signing transactions", "Mining Bitcoin", "Viewing balance", "Creating wallets"] },
+  { q: "What is Bitcoin's ticker symbol?", a: "BTC", opts: ["BTC", "BIT", "BCN", "XBT"] },
+  { q: "What is a blockchain?", a: "Distributed ledger of transactions", opts: ["Distributed ledger of transactions", "A type of cryptocurrency", "A mining algorithm", "A digital wallet"] },
+  { q: "What happens when all Bitcoin is mined?", a: "Miners earn only transaction fees", opts: ["Miners earn only transaction fees", "Bitcoin stops working", "New coins are created", "Mining becomes free"] },
+  { q: "What is a Bitcoin wallet?", a: "Software to manage your keys", opts: ["Software to manage your keys", "A physical device only", "A bank account", "A mining tool"] },
+  { q: "What was Bitcoin's first real-world purchase?", a: "Two pizzas", opts: ["Two pizzas", "A car", "A house", "Coffee"] },
+  { q: "What is a hash rate?", a: "Mining computational power", opts: ["Mining computational power", "Transaction speed", "Block size", "Network latency"] },
+  { q: "What does HODL mean?", a: "Hold On for Dear Life", opts: ["Hold On for Dear Life", "Highly Optimized Digital Ledger", "Hold Our Digital Loot", "Hash Output Data Log"] },
+  { q: "What is a Bitcoin node?", a: "Computer validating transactions", opts: ["Computer validating transactions", "A mining rig", "A wallet type", "An exchange server"] },
+  { q: "What is the Bitcoin Genesis Block?", a: "The first block mined", opts: ["The first block mined", "The largest block", "A special transaction", "The last block"] },
+  { q: "What is a seed phrase?", a: "Recovery words for your wallet", opts: ["Recovery words for your wallet", "A mining password", "An exchange login", "A transaction ID"] },
+  { q: "What is Bitcoin mining?", a: "Validating transactions for rewards", opts: ["Validating transactions for rewards", "Digging for digital coins", "Creating new blockchains", "Trading Bitcoin"] },
+  { q: "What is a mempool?", a: "Queue of unconfirmed transactions", opts: ["Queue of unconfirmed transactions", "A type of mining pool", "Memory in a node", "A wallet feature"] },
+  { q: "What is a Bitcoin fork?", a: "A protocol change creating two chains", opts: ["A protocol change creating two chains", "A price drop", "A mining technique", "A wallet backup"] },
+  { q: "What is Bitcoin Cash?", a: "A fork of Bitcoin", opts: ["A fork of Bitcoin", "Bitcoin with lower fees", "A Bitcoin wallet", "A Bitcoin exchange"] },
+  { q: "What does decentralized mean?", a: "No single controlling authority", opts: ["No single controlling authority", "Run by one company", "Government controlled", "Bank managed"] },
+  { q: "What is a Bitcoin address?", a: "Public identifier for receiving BTC", opts: ["Public identifier for receiving BTC", "Your real name on blockchain", "A mining location", "An exchange account"] },
+  { q: "What is the Lightning Network?", a: "Layer 2 for fast BTC payments", opts: ["Layer 2 for fast BTC payments", "A mining network", "A new blockchain", "Bitcoin's main network"] },
+  { q: "What is cold storage?", a: "Offline wallet for security", opts: ["Offline wallet for security", "Frozen Bitcoin", "A mining technique", "Cloud backup"] },
+  { q: "What is a bull market?", a: "Period of rising prices", opts: ["Period of rising prices", "Period of falling prices", "Stable prices", "No trading volume"] },
+  { q: "What is market cap?", a: "Total value of all coins", opts: ["Total value of all coins", "Maximum coin supply", "Daily trading volume", "Price per coin"] },
+  { q: "What is DeFi?", a: "Decentralized Finance", opts: ["Decentralized Finance", "Digital Fiat", "Defined Financial Index", "Delegated Fintech"] },
+  { q: "What is an NFT?", a: "Non-Fungible Token", opts: ["Non-Fungible Token", "New Financial Technology", "Network Fee Token", "National Fintech Treaty"] },
+  { q: "What is staking?", a: "Locking crypto to earn rewards", opts: ["Locking crypto to earn rewards", "Selling crypto quickly", "Mining with GPUs", "Trading on margin"] },
+  { q: "What is gas in crypto?", a: "Transaction processing fee", opts: ["Transaction processing fee", "Mining fuel", "Token creation cost", "Exchange commission"] },
+  { q: "What year was Bitcoin's first halving?", a: "2012", opts: ["2012", "2010", "2014", "2016"] },
+  { q: "What is a bear market?", a: "Period of falling prices", opts: ["Period of falling prices", "Period of rising prices", "High volatility", "Low volume"] },
+  { q: "What is an exchange?", a: "Platform to buy/sell crypto", opts: ["Platform to buy/sell crypto", "A type of wallet", "A blockchain network", "A mining pool"] },
+  { q: "What is Bitcoin dominance?", a: "BTC's share of total crypto market", opts: ["BTC's share of total crypto market", "Bitcoin's hash rate", "Number of BTC wallets", "Daily BTC volume"] },
+  { q: "What is a smart contract?", a: "Self-executing code on blockchain", opts: ["Self-executing code on blockchain", "A legal document", "An exchange agreement", "A mining contract"] },
+  { q: "What is peer-to-peer?", a: "Direct transactions without middlemen", opts: ["Direct transactions without middlemen", "Bank-to-bank transfers", "Exchange trading", "Cloud computing"] },
+  { q: "How often does Bitcoin halving occur?", a: "Every 210,000 blocks", opts: ["Every 210,000 blocks", "Every year", "Every 100,000 blocks", "Every 500,000 blocks"] },
+  { q: "What is a whale in crypto?", a: "Someone holding large amounts", opts: ["Someone holding large amounts", "A type of token", "A trading strategy", "A blockchain protocol"] },
+  { q: "What is FOMO?", a: "Fear Of Missing Out", opts: ["Fear Of Missing Out", "First Order Market Opportunity", "Financial Operations Manual Order", "Fund Of Managed Options"] },
+  { q: "What is a ledger in blockchain?", a: "Record of all transactions", opts: ["Record of all transactions", "A type of wallet", "A mining log", "An exchange report"] },
+  { q: "What is Bitcoin's energy source debate about?", a: "Environmental impact of mining", opts: ["Environmental impact of mining", "Solar-powered nodes", "Battery storage", "Nuclear mining"] },
+  { q: "What is a rug pull?", a: "Scam where creators abandon project", opts: ["Scam where creators abandon project", "A trading strategy", "A mining technique", "A market correction"] },
+  { q: "What is dollar-cost averaging?", a: "Buying fixed amounts regularly", opts: ["Buying fixed amounts regularly", "Selling at the top", "Trading daily", "Holding forever"] },
+  { q: "What is a public key?", a: "Address others use to send you crypto", opts: ["Address others use to send you crypto", "Your password", "A mining key", "An exchange login"] },
+  { q: "What is the Taproot upgrade?", a: "Bitcoin privacy and smart contract improvement", opts: ["Bitcoin privacy and smart contract improvement", "A new cryptocurrency", "A mining algorithm", "A wallet feature"] },
+  { q: "What is a 51% attack?", a: "Controlling majority of network hash power", opts: ["Controlling majority of network hash power", "Owning 51% of Bitcoin", "A type of fork", "A wallet hack"] },
+];
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// Flat SVG Icons
+function FlameIcon({ color = ORANGE, size = 18 }) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill={color}><path d="M12 23c-3.6 0-7-2.4-7-7 0-3.1 2-5.7 4-8l1.3-1.6c.3-.4.9-.4 1.2 0 .5.7 1.2 1.8 1.5 3 1-1.2 1.5-2.5 1.5-2.5.2-.4.7-.5 1-.3.1.1.2.2.3.3C17.5 10 19 12.9 19 16c0 4.6-3.4 7-7 7z"/></svg>;
+}
+function ShieldIcon({ color = "#F59E0B", size = 18 }) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill={color}><path d="M12 2L3 7v5c0 5.5 3.8 10.7 9 12 5.2-1.3 9-6.5 9-12V7l-9-5zm0 10.99h7c-.5 4.5-3.5 8.2-7 9.4V13H5V8.3l7-3.9v8.59z"/></svg>;
+}
+function GiftIcon({ color = GREEN, size = 18 }) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill={color}><path d="M20 7h-1.8C18.7 6.3 19 5.4 19 4.5 19 2.6 17.4 1 15.5 1c-1.4 0-2.5.7-3.5 1.7C11 1.7 9.9 1 8.5 1 6.6 1 5 2.6 5 4.5c0 .9.3 1.8.8 2.5H4c-1.1 0-2 .9-2 2v3c0 .6.4 1 1 1v7c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2v-7c.6 0 1-.4 1-1V9c0-1.1-.9-2-2-2zm-9 13H7v-7h4v7zm0-9H4V9h7v2zm0-4H8.5C7.7 7 7 6.3 7 5.5S7.7 4 8.5 4c.8 0 1.8.8 2.5 2v1zm2-1c.7-1.2 1.7-2 2.5-2 .8 0 1.5.7 1.5 1.5S16.3 7 15.5 7H13V6zm0 5V9h7v2h-7zm4 9h-4v-7h4v7z"/></svg>;
+}
+
+// Tab Icons - flat style
+function TabIcon({ name, active }) {
+  const c = active ? ORANGE : "#B0B0C0";
+  const icons = {
+    home: <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><polyline points="9,22 9,12 15,12 15,22"/></svg>,
+    quiz: <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="1.8" strokeLinecap="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3"/><circle cx="12" cy="17" r="0.5" fill={c}/></svg>,
+    draw: <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="1.8" strokeLinecap="round"><circle cx="12" cy="12" r="10"/><polygon points="12,2 15,9 22,9 16,14 18,21 12,17 6,21 8,14 2,9 9,9" fill={active ? `${ORANGE}20` : "none"}/></svg>,
+    wallet: <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="1.8" strokeLinecap="round"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="16" cy="12" r="1" fill={c}/><path d="M2 10h20"/></svg>,
+    profile: <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke={c} strokeWidth="1.8" strokeLinecap="round"><path d="M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>,
+  };
+  return icons[name] || null;
+}
+
+// Gold shimmer style
+const goldShimmerStyle = {
+  background: "linear-gradient(110deg, #B8860B 0%, #FFD700 25%, #FFF8DC 50%, #FFD700 75%, #B8860B 100%)",
+  backgroundSize: "300% 100%",
+  WebkitBackgroundClip: "text",
+  WebkitTextFillColor: "transparent",
+  animation: "goldShimmer 3s ease infinite",
+};
+
+const goldCardStyle = {
+  background: "linear-gradient(135deg, #B8860B, #FFD700, #FFF8DC, #FFD700, #B8860B)",
+  backgroundSize: "300% 300%",
+  animation: "goldShimmer 3s ease infinite",
+  borderRadius: 16, padding: 20, marginBottom: 12,
+  boxShadow: "0 4px 20px rgba(184,134,11,0.25)",
+};
+
+const card = { background: CARD_BG, borderRadius: 16, padding: 20, marginBottom: 12, border: `1px solid ${CARD_BD}`, boxShadow: "0 1px 4px rgba(0,0,0,0.04)" };
+const darkTile = { background: "#111118", borderRadius: 16, padding: 20, marginBottom: 12, border: "1px solid #222230", boxShadow: "0 2px 12px rgba(0,0,0,0.15)" };
+const label = { color: TXT2, fontSize: 11, fontWeight: 600, textTransform: "uppercase", letterSpacing: 1, margin: "0 0 4px" };
+const btn = { background: ORANGE, color: WHITE, border: "none", borderRadius: 12, padding: "16px 32px", fontSize: 17, fontWeight: 700, cursor: "pointer", width: "100%", textAlign: "center", boxShadow: "0 4px 16px rgba(255,100,26,0.3)" };
+
+// ============ SCREENS ============
+
+function OnboardingScreen({ onGetStarted }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", height: "100%", padding: 24, textAlign: "center" }}>
+      <div style={{ marginBottom: 20, width: 120, height: 120 }}>
+        <ClubCoinLogo size={120} />
+      </div>
+      <h1 style={{ color: TXT, fontSize: 34, fontWeight: 800, margin: "0 0 6px", letterSpacing: -0.5 }}>Win 1 Bitcoin</h1>
+      <h2 style={{ color: ORANGE, fontSize: 22, fontWeight: 700, margin: "0 0 16px" }}>Every month</h2>
+      <p style={{ color: TXT2, fontSize: 15, lineHeight: 1.6, margin: "0 0 36px", maxWidth: 290 }}>
+        For $5, become a member. Get Bitcoin in your wallet. Enter the draws. Learn and earn multipliers.
+      </p>
+      <div style={{ width: "100%", maxWidth: 300, marginBottom: 16 }}>
+        <button style={btn} onClick={onGetStarted}>Become a Member - $5</button>
+      </div>
+      <p style={{ color: TXT2, fontSize: 11, margin: "16px 0 0" }}>Already a member? <span style={{ color: ORANGE, cursor: "pointer", fontWeight: 600 }}>Sign in</span></p>
+      <p style={{ color: "#999", fontSize: 10, margin: "24px 0 0" }}>AMOE: Free entry available via mail-in. <span style={{ textDecoration: "underline", cursor: "pointer" }}>Details</span></p>
+    </div>
+  );
+}
+
+function PaymentScreen({ onComplete }) {
+  const [step, setStep] = useState(0);
+
+  useEffect(() => {
+    if (step === 2) { const t = setTimeout(() => setStep(3), 2000); return () => clearTimeout(t); }
+    if (step === 3) { const t = setTimeout(onComplete, 1500); return () => clearTimeout(t); }
+  }, [step, onComplete]);
+
+  if (step === 0) return (
+    <div style={{ padding: 24, display: "flex", flexDirection: "column", height: "100%" }}>
+      <div style={{ flex: 1 }}>
+        <h2 style={{ color: TXT, fontSize: 24, fontWeight: 700, margin: "40px 0 8px" }}>Get started</h2>
+        <p style={{ color: TXT2, fontSize: 14, lineHeight: 1.5, margin: "0 0 16px" }}>Enter your email to create your membership.</p>
+        <input type="email" defaultValue="member@clubcoin.com" style={{ width: "100%", padding: 16, borderRadius: 12, border: `1px solid ${CARD_BD}`, background: WHITE, color: TXT, fontSize: 16, outline: "none", boxSizing: "border-box", marginBottom: 12 }} />
+        <input type="tel" placeholder="Phone number (optional)" style={{ width: "100%", padding: 16, borderRadius: 12, border: `1px solid ${CARD_BD}`, background: WHITE, color: TXT, fontSize: 16, outline: "none", boxSizing: "border-box" }} />
+      </div>
+      <button style={btn} onClick={() => setStep(1)}>Continue</button>
+    </div>
+  );
+
+  if (step === 1) return (
+    <div style={{ padding: 24, display: "flex", flexDirection: "column", height: "100%" }}>
+      <div style={{ flex: 1 }}>
+        <h2 style={{ color: TXT, fontSize: 24, fontWeight: 700, margin: "40px 0 8px" }}>Payment</h2>
+        <p style={{ color: TXT2, fontSize: 14, margin: "0 0 16px" }}>$5.00 ClubCoin Membership</p>
+        <div style={card}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+            <span style={{ color: TXT, fontWeight: 600 }}>Card details</span>
+            <div style={{ display: "flex", gap: 6 }}>
+              <div style={{ background: "#1A1F71", borderRadius: 4, padding: "2px 6px", fontSize: 10, color: WHITE, fontWeight: 700 }}>VISA</div>
+              <div style={{ background: "#EB001B", borderRadius: 4, padding: "2px 6px", fontSize: 10, color: WHITE, fontWeight: 700 }}>MC</div>
+            </div>
+          </div>
+          <input defaultValue="4242 4242 4242 4242" style={{ width: "100%", padding: 14, borderRadius: 10, border: `1px solid ${CARD_BD}`, background: BG, color: TXT, fontSize: 16, outline: "none", boxSizing: "border-box", marginBottom: 10, fontFamily: "monospace" }} />
+          <div style={{ display: "flex", gap: 10 }}>
+            <input defaultValue="12/28" style={{ flex: 1, padding: 14, borderRadius: 10, border: `1px solid ${CARD_BD}`, background: BG, color: TXT, fontSize: 16, outline: "none", fontFamily: "monospace" }} />
+            <input defaultValue="123" style={{ flex: 1, padding: 14, borderRadius: 10, border: `1px solid ${CARD_BD}`, background: BG, color: TXT, fontSize: 16, outline: "none", fontFamily: "monospace" }} />
+          </div>
+        </div>
+        <div style={{ ...card, padding: 16 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", color: TXT2, fontSize: 14, marginBottom: 8 }}><span>Membership fee</span><span style={{ color: TXT }}>$5.00</span></div>
+          <div style={{ display: "flex", justifyContent: "space-between", color: TXT2, fontSize: 14, marginBottom: 8 }}><span>Bitcoin allocation</span><span style={{ color: GREEN }}>$3.00 in BTC</span></div>
+          <div style={{ height: 1, background: CARD_BD, margin: "8px 0" }} />
+          <div style={{ display: "flex", justifyContent: "space-between", color: TXT, fontSize: 16, fontWeight: 700 }}><span>Total</span><span>$5.00</span></div>
+        </div>
+      </div>
+      <button style={btn} onClick={() => setStep(2)}>Pay $5.00</button>
+    </div>
+  );
+
+  if (step === 2) return (
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", height: "100%", padding: 24 }}>
+      <div style={{ width: 64, height: 64, borderRadius: 32, border: `3px solid ${CARD_BD}`, borderTopColor: ORANGE, animation: "spin 1s linear infinite" }} />
+      <p style={{ color: TXT, fontSize: 18, fontWeight: 600, marginTop: 24 }}>Processing payment...</p>
+      <p style={{ color: TXT2, fontSize: 14 }}>Creating your Bitcoin wallet</p>
+    </div>
+  );
+
+  // Success - step 3
+  return (
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", height: "100%", padding: 24, textAlign: "center" }}>
+      <div style={{ width: 80, height: 80, borderRadius: 40, background: "linear-gradient(135deg, #B8860B, #FFD700, #FFF8DC, #FFD700, #B8860B)", backgroundSize: "300% 300%", animation: "goldShimmer 3s ease infinite, pulse 2s ease infinite", display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 20, boxShadow: "0 4px 24px rgba(184,134,11,0.35)" }}>
+        <svg width="40" height="40" fill="none" stroke={WHITE} strokeWidth="3" strokeLinecap="round"><polyline points="8,20 17,29 32,12"/></svg>
+      </div>
+      <h2 style={{ color: TXT, fontSize: 26, fontWeight: 800, margin: "0 0 8px" }}>You're a Bitcoin owner!</h2>
+      <p style={{ color: TXT, fontSize: 16, margin: "0 0 32px" }}>$3.00 in BTC has been allocated to your wallet</p>
+      <button style={{ ...btn, fontSize: 18, padding: "18px 32px" }}>Go to Dashboard</button>
+    </div>
+  );
+}
+
+function HomeScreen({ user, onStartQuiz }) {
+  const btcAmount = (3 / BTC_PRICE).toFixed(6);
+  const streak = user.streak || (user.quizDone ? 1 : 0);
+  const currentStatus = user.status || "Bronze";
+
+  return (
+    <div>
+      <div style={{ display: "flex", gap: 10, margin: "16px 0 12px" }}>
+        <div style={{ flex: 1, ...card, marginBottom: 0, display: "flex", alignItems: "center", gap: 8 }}>
+          <FlameIcon /><div>
+            <p style={label}>Streak</p>
+            <p style={{ color: TXT, fontSize: 16, fontWeight: 800, margin: 0 }}>{streak} day{streak !== 1 ? "s" : ""}</p>
+          </div>
+        </div>
+        <div style={{ flex: 1, ...card, marginBottom: 0, display: "flex", alignItems: "center", gap: 8 }}>
+          <ShieldIcon color={STATUS_COLORS[currentStatus]} /><div>
+            <p style={label}>Status</p>
+            <p style={{ color: STATUS_COLORS[currentStatus], fontSize: 16, fontWeight: 800, margin: 0 }}>{currentStatus}</p>
+          </div>
+        </div>
+      </div>
+
+      <div style={{ ...goldCardStyle, margin: "8px 0 16px" }}>
+        <p style={{ color: "rgba(255,255,255,0.7)", fontSize: 11, fontWeight: 600, textTransform: "uppercase", letterSpacing: 1, margin: "0 0 4px" }}>Your Bitcoin</p>
+        <div style={{ color: WHITE, fontSize: 34, fontWeight: 800, lineHeight: 1.1, textShadow: "0 2px 8px rgba(0,0,0,0.2)" }}>{btcAmount} BTC</div>
+        <p style={{ color: "rgba(255,255,255,0.8)", fontSize: 14, margin: "4px 0 0" }}>${(3).toFixed(2)} USD</p>
+      </div>
+
+      {!user.quizDone && (
+        <div style={{ ...card, background: "linear-gradient(135deg, #FFF7F0, #FFFFFF)", border: `1px solid ${ORANGE}30`, cursor: "pointer" }} onClick={onStartQuiz}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <div>
+              <p style={{ color: ORANGE, fontSize: 11, fontWeight: 700, margin: "0 0 4px", textTransform: "uppercase", letterSpacing: 1 }}>Daily Bitcoin IQ</p>
+              <p style={{ color: TXT, fontSize: 17, fontWeight: 700, margin: 0 }}>Take today's quiz</p>
+              <p style={{ color: TXT2, fontSize: 13, margin: "4px 0 0" }}>10 questions. Beat the clock. Earn multipliers.</p>
+            </div>
+            <div style={{ width: 44, height: 44, borderRadius: 22, background: `${ORANGE}12`, display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <svg width="18" height="18" fill={ORANGE} viewBox="0 0 20 20"><polygon points="8,4 16,10 8,16"/></svg>
+            </div>
+          </div>
+        </div>
+      )}
+      {user.quizDone && (
+        <div style={{ ...card, border: `1px solid ${GREEN}40` }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <div>
+              <p style={{ color: GREEN, fontSize: 11, fontWeight: 700, margin: "0 0 4px", textTransform: "uppercase", letterSpacing: 1 }}>Quiz Complete</p>
+              <p style={{ color: TXT, fontSize: 17, fontWeight: 700, margin: 0 }}>Score: {user.lastScore}/10</p>
+              <p style={{ color: TXT2, fontSize: 13, margin: "4px 0 0" }}>Multiplier earned: {user.multiplier}x</p>
+            </div>
+            <div style={{ width: 44, height: 44, borderRadius: 22, background: `${GREEN}12`, display: "flex", alignItems: "center", justifyContent: "center" }}>
+              <svg width="22" height="22" fill="none" stroke={GREEN} strokeWidth="2.5" strokeLinecap="round"><polyline points="4,11 9,16 18,5"/></svg>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {user.quizDone && user.lastScore >= 7 && (
+        <div style={{ ...card, padding: "12px 16px", display: "flex", alignItems: "center", gap: 10, border: `1px solid ${GREEN}25` }}>
+          <GiftIcon /><p style={{ color: TXT, fontSize: 13, fontWeight: 600, margin: 0 }}>Bonus 50 sats added for scoring {user.lastScore}/10!</p>
+        </div>
+      )}
+
+      <div style={{ display: "flex", gap: 10, margin: "4px 0 8px" }}>
+        <div style={{ ...darkTile, flex: 1, textAlign: "center" }}>
+          <p style={{ color: "#777", fontSize: 10, fontWeight: 600, textTransform: "uppercase", letterSpacing: 0.5, margin: "0 0 4px" }}>Weekly draw</p>
+          <p style={{ color: WHITE, fontSize: 22, fontWeight: 800, margin: 0 }}>6d</p>
+          <p style={{ color: "#777", fontSize: 11, margin: "2px 0 0" }}>0.01 BTC prize</p>
+        </div>
+        <div style={{ ...darkTile, flex: 1, textAlign: "center" }}>
+          <p style={{ color: "#777", fontSize: 10, fontWeight: 600, textTransform: "uppercase", letterSpacing: 0.5, margin: "0 0 4px" }}>Monthly draw</p>
+          <p style={{ color: WHITE, fontSize: 22, fontWeight: 800, margin: 0 }}>14d</p>
+          <p style={{ color: ORANGE, fontSize: 11, fontWeight: 700, margin: "2px 0 0" }}>1 BTC prize</p>
+        </div>
+      </div>
+
+      <div style={{ display: "flex", gap: 10, marginBottom: 8 }}>
+        <div style={{ ...card, flex: 1 }}>
+          <p style={label}>Entries</p>
+          <p style={{ color: TXT, fontSize: 24, fontWeight: 800, margin: "2px 0 0" }}>{Math.round(user.entries * user.multiplier)}</p>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 4 }}>
+            <p style={{ color: TXT2, fontSize: 11, margin: 0 }}>{user.entries} base</p>
+            <span style={{ color: ORANGE, fontSize: 14, fontWeight: 800 }}>{user.multiplier}x</span>
+          </div>
+        </div>
+        <div style={{ ...card, flex: 1 }}>
+          <p style={label}>Rank</p>
+          <p style={{ color: TXT, fontSize: 24, fontWeight: 800, margin: "2px 0 0" }}>#{user.rank}</p>
+          <p style={{ color: TXT2, fontSize: 11, margin: "4px 0 0" }}>Top {Math.round(user.rank / 2.4)}%</p>
+        </div>
+      </div>
+
+      <div style={card}>
+        <p style={{ ...label, margin: "0 0 8px" }}>Status progression</p>
+        <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
+          {["Bronze", "Silver", "Gold", "Diamond"].map(s => (
+            <span key={s} style={{ color: STATUS_COLORS[s], fontSize: 11, fontWeight: 700 }}>{s}</span>
+          ))}
+        </div>
+        <div style={{ width: "100%", height: 6, background: CARD_BD, borderRadius: 3 }}>
+          <div style={{ width: user.quizDone ? "18%" : "5%", height: 6, background: `linear-gradient(90deg, ${ORANGE}, ${GOLD})`, borderRadius: 3, transition: "width 0.5s" }} />
+        </div>
+        <p style={{ color: TXT2, fontSize: 11, margin: "6px 0 0" }}>Complete daily quizzes and maintain streaks to level up</p>
+      </div>
+    </div>
+  );
+}
+
+function QuizScreen({ onComplete }) {
+  const [questions] = useState(() => shuffle(ALL_QUESTIONS).slice(0, 10).map((q, i) => ({ ...q, isGold: i === 4 })));
+  const [qi, setQi] = useState(-1);
+  const [score, setScore] = useState(0);
+  const [totalTime, setTotalTime] = useState(0);
+  const [timer, setTimer] = useState(15);
+  const [answered, setAnswered] = useState(null);
+  const [goldHits, setGoldHits] = useState(0);
+  const [showResult, setShowResult] = useState(false);
+  const [countdown, setCountdown] = useState(3);
+  const [shuffledOpts, setShuffledOpts] = useState([]);
+  const timerRef = useRef(null);
+  const startTimeRef = useRef(null);
+
+  useEffect(() => {
+    if (countdown > 0) { const t = setTimeout(() => setCountdown(c => c - 1), 1000); return () => clearTimeout(t); }
+    else if (countdown === 0 && qi === -1) { setQi(0); }
+  }, [countdown, qi]);
+
+  useEffect(() => {
+    if (qi >= 0 && qi < 10 && !answered) {
+      setTimer(15); startTimeRef.current = Date.now();
+      setShuffledOpts(shuffle(questions[qi].opts));
+      timerRef.current = setInterval(() => { setTimer(t => { if (t <= 1) { clearInterval(timerRef.current); setAnswered("timeout"); return 0; } return t - 1; }); }, 1000);
+      return () => clearInterval(timerRef.current);
+    }
+  }, [qi, answered, questions]);
+
+  useEffect(() => {
+    if (answered && qi < 9) { const t = setTimeout(() => { setAnswered(null); setQi(qi + 1); }, 1500); return () => clearTimeout(t); }
+    else if (answered && qi === 9) { const t = setTimeout(() => setShowResult(true), 1500); return () => clearTimeout(t); }
+  }, [answered, qi]);
+
+  const handleAnswer = (opt) => {
+    if (answered) return;
+    clearInterval(timerRef.current);
+    const elapsed = (Date.now() - startTimeRef.current) / 1000;
+    setTotalTime(t => t + elapsed);
+    const correct = opt === questions[qi].a;
+    if (correct) { setScore(s => s + 1); if (questions[qi].isGold) setGoldHits(g => g + 1); }
+    setAnswered(correct ? "correct" : "wrong");
+  };
+
+  if (countdown > 0) return (
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", height: "100%", textAlign: "center" }}>
+      <p style={{ color: TXT2, fontSize: 16, margin: "0 0 16px" }}>Get ready...</p>
+      <div style={{ color: ORANGE, fontSize: 80, fontWeight: 800 }}>{countdown}</div>
+    </div>
+  );
+
+  if (showResult) {
+    const avgTime = (totalTime / 10).toFixed(1);
+    let mult = 1.0;
+    if (score >= 9 && parseFloat(avgTime) < 5) mult = 1.2;
+    else if (score >= 8 && parseFloat(avgTime) < 7) mult = 1.1;
+    else if (score >= 7) mult = 1.05;
+    const goldMult = goldHits > 0 ? 1.1 : 1.0;
+    const finalMult = parseFloat((mult * goldMult).toFixed(2));
+
+    return (
+      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", height: "100%", textAlign: "center", padding: 24 }}>
+        <div style={{ fontSize: 48, marginBottom: 8 }}>{score >= 8 ? "\u{1F525}" : score >= 5 ? "\u{1F44D}" : "\u{1F4DA}"}</div>
+        <h2 style={{ color: TXT, fontSize: 28, fontWeight: 800, margin: "0 0 4px" }}>{score}/10 Correct</h2>
+        <p style={{ color: TXT2, fontSize: 15, margin: "0 0 24px" }}>Avg speed: {avgTime}s per question</p>
+        {goldHits > 0 && (
+          <div style={{ ...goldCardStyle, padding: "10px 20px", marginBottom: 16, width: "auto" }}>
+            <p style={{ color: WHITE, fontSize: 14, fontWeight: 700, margin: 0, textShadow: "0 1px 4px rgba(0,0,0,0.2)" }}>Gold Card bonus! +1.1x multiplier</p>
+          </div>
+        )}
+        <div style={{ ...card, width: "100%", maxWidth: 280, textAlign: "center" }}>
+          <p style={{ ...label, margin: "0 0 4px" }}>Multiplier earned</p>
+          <p style={{ color: ORANGE, fontSize: 44, fontWeight: 800, margin: "0 0 4px" }}>{finalMult}x</p>
+          <p style={{ color: TXT2, fontSize: 13, margin: 0 }}>Applied to all your draw entries this week</p>
+        </div>
+        <button style={{ ...btn, maxWidth: 280, marginTop: 24 }} onClick={() => onComplete(score, finalMult, goldHits, avgTime)}>Continue</button>
+      </div>
+    );
+  }
+
+  if (qi < 0 || qi >= 10) return null;
+  const currentQ = questions[qi];
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", height: "100%", padding: "0 4px" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "16px 0" }}>
+        <span style={{ color: TXT2, fontSize: 14, fontWeight: 600 }}>Q{qi + 1}/10</span>
+        {currentQ.isGold && <span style={{ color: "#B8860B", fontSize: 12, fontWeight: 700, background: `${GOLD}18`, padding: "4px 12px", borderRadius: 20, border: `1px solid ${GOLD}40` }}>GOLD CARD</span>}
+        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+          <svg width="16" height="16" fill="none" stroke={timer <= 5 ? RED : TXT2} strokeWidth="2"><circle cx="8" cy="8" r="7"/><path d="M8 4v4l2 2"/></svg>
+          <span style={{ color: timer <= 5 ? RED : TXT, fontSize: 18, fontWeight: 700, fontFamily: "monospace", minWidth: 28 }}>{timer}s</span>
+        </div>
+      </div>
+      <div style={{ width: "100%", height: 4, background: CARD_BD, borderRadius: 2, marginBottom: 20 }}>
+        <div style={{ width: `${((qi + 1) / 10) * 100}%`, height: 4, background: ORANGE, borderRadius: 2, transition: "width 0.3s" }} />
+      </div>
+      <div style={{ ...(currentQ.isGold ? { ...goldCardStyle, padding: 16 } : card) }}>
+        <p style={{ color: currentQ.isGold ? WHITE : TXT, fontSize: 18, fontWeight: 700, margin: 0, lineHeight: 1.4, textShadow: currentQ.isGold ? "0 1px 4px rgba(0,0,0,0.2)" : "none" }}>{currentQ.q}</p>
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 8, flex: 1 }}>
+        {shuffledOpts.map((opt, i) => {
+          let bg = CARD_BG, border = CARD_BD, textColor = TXT;
+          if (answered) {
+            if (opt === currentQ.a) { bg = `${GREEN}10`; border = GREEN; textColor = GREEN; }
+          }
+          return (
+            <button key={i} onClick={() => handleAnswer(opt)} style={{ background: bg, border: `1.5px solid ${border}`, borderRadius: 14, padding: "14px 16px", textAlign: "left", color: textColor, fontSize: 15, fontWeight: 500, cursor: answered ? "default" : "pointer", transition: "all 0.2s", opacity: answered && opt !== currentQ.a ? 0.4 : 1, boxShadow: "0 1px 3px rgba(0,0,0,0.04)" }}>
+              <span style={{ color: TXT2, fontSize: 12, fontWeight: 600, marginRight: 10 }}>{String.fromCharCode(65 + i)}</span>{opt}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function DrawScreen({ user }) {
+  const [expandedRow, setExpandedRow] = useState(null);
+  const leaderboard = [
+    { name: "CryptoKing99", score: 98, mult: "1.20x", avgTime: "3.2s", streak: 12, status: "Diamond" },
+    { name: "BTCLearner", score: 95, mult: "1.15x", avgTime: "4.1s", streak: 8, status: "Gold" },
+    { name: "SatoshiFan", score: 92, mult: "1.10x", avgTime: "4.8s", streak: 6, status: "Gold" },
+    { name: "You", score: user.lastScore * 10 || 80, mult: `${user.multiplier}x`, avgTime: user.avgTime || "5.4s", streak: user.streak || 1, status: user.status || "Bronze" },
+    { name: "MoonHodler", score: 78, mult: "1.05x", avgTime: "6.1s", streak: 3, status: "Silver" },
+    { name: "BlockchainBob", score: 74, mult: "1.00x", avgTime: "7.3s", streak: 1, status: "Bronze" },
+    { name: "HODLQueen", score: 71, mult: "1.00x", avgTime: "7.8s", streak: 2, status: "Silver" },
+    { name: "DigiMiner", score: 68, mult: "1.00x", avgTime: "8.2s", streak: 0, status: "Bronze" },
+  ].sort((a, b) => b.score - a.score);
+
+  return (
+    <div>
+      <h2 style={{ color: TXT, fontSize: 24, fontWeight: 800, margin: "16px 0 12px" }}>Draws</h2>
+      <div style={{ ...goldCardStyle, border: "none" }}>
+        <p style={{ color: "rgba(255,255,255,0.8)", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, margin: "0 0 4px" }}>Monthly grand prize</p>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <div>
+            <p style={{ color: WHITE, fontSize: 30, fontWeight: 800, margin: "0 0 4px", textShadow: "0 2px 8px rgba(0,0,0,0.2)" }}>1 BTC</p>
+            <p style={{ color: "rgba(255,255,255,0.7)", fontSize: 13, margin: 0 }}>~${BTC_PRICE.toLocaleString()} USD</p>
+          </div>
+          <div style={{ textAlign: "right" }}>
+            <p style={{ color: WHITE, fontSize: 20, fontWeight: 700, margin: 0 }}>14d 6h</p>
+            <p style={{ color: "rgba(255,255,255,0.7)", fontSize: 11, margin: 0 }}>until draw</p>
+          </div>
+        </div>
+        <div style={{ marginTop: 10, padding: "8px 12px", background: "rgba(255,255,255,0.12)", borderRadius: 10, display: "flex", justifyContent: "space-between" }}>
+          <span style={{ color: "rgba(255,255,255,0.7)", fontSize: 12 }}>Your entries</span>
+          <span style={{ color: WHITE, fontSize: 12, fontWeight: 700 }}>{Math.round(user.entries * user.multiplier)} ({user.multiplier}x)</span>
+        </div>
+      </div>
+
+      <div style={card}>
+        <p style={{ color: TXT, fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, margin: "0 0 4px" }}>Weekly draw</p>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <div>
+            <p style={{ color: TXT, fontSize: 22, fontWeight: 800, margin: "0 0 2px" }}>0.01 BTC</p>
+            <p style={{ color: TXT2, fontSize: 12, margin: 0 }}>~${Math.round(BTC_PRICE * 0.01).toLocaleString()} USD</p>
+          </div>
+          <div style={{ textAlign: "right" }}>
+            <p style={{ color: TXT, fontSize: 18, fontWeight: 700, margin: 0 }}>6d 14h</p>
+            <p style={{ color: TXT2, fontSize: 11, margin: 0 }}>until draw</p>
+          </div>
+        </div>
+      </div>
+
+      <div style={{ ...darkTile, border: "1px solid #3B3070" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <div>
+            <p style={{ color: "#A78BFA", fontSize: 10, fontWeight: 700, textTransform: "uppercase", letterSpacing: 1, margin: "0 0 4px" }}>Bitcoin Night Live</p>
+            <p style={{ color: WHITE, fontSize: 15, fontWeight: 700, margin: 0 }}>Weekly live draw event</p>
+            <p style={{ color: "#777", fontSize: 11, margin: "3px 0 0" }}>Watch the draw live. Bonus surprises for viewers.</p>
+          </div>
+          <div style={{ textAlign: "right" }}>
+            <p style={{ color: WHITE, fontSize: 16, fontWeight: 700, margin: 0 }}>Fri 8pm</p>
+            <p style={{ color: "#777", fontSize: 10, margin: 0 }}>3 days away</p>
+          </div>
+        </div>
+      </div>
+
+      <h3 style={{ color: TXT, fontSize: 16, fontWeight: 700, margin: "16px 0 8px" }}>Weekly Leaderboard</h3>
+      <p style={{ color: TXT2, fontSize: 11, margin: "-4px 0 10px" }}>Tap a player to see their stats</p>
+      {leaderboard.map((entry, i) => (
+        <div key={i}>
+          <div onClick={() => setExpandedRow(expandedRow === i ? null : i)}
+            style={{ display: "flex", alignItems: "center", padding: "10px 14px", background: entry.name === "You" ? `${ORANGE}06` : "transparent", borderRadius: expandedRow === i ? "10px 10px 0 0" : 10, marginBottom: expandedRow === i ? 0 : 3, border: entry.name === "You" ? `1px solid ${ORANGE}20` : "1px solid transparent", cursor: "pointer" }}>
+            <span style={{ color: i < 3 ? ORANGE : TXT2, fontWeight: 700, fontSize: 13, width: 26 }}>#{i + 1}</span>
+            <span style={{ color: entry.name === "You" ? ORANGE : TXT, fontSize: 14, fontWeight: entry.name === "You" ? 700 : 500, flex: 1 }}>{entry.name}</span>
+            <span style={{ color: TXT2, fontSize: 11, marginRight: 10 }}>{entry.avgTime}</span>
+            <span style={{ color: TXT2, fontSize: 12, marginRight: 10 }}>{entry.score}pts</span>
+            <span style={{ color: i < 3 ? ORANGE : TXT, fontSize: 12, fontWeight: 600 }}>{entry.mult}</span>
+          </div>
+          {expandedRow === i && (
+            <div style={{ background: CARD_BG, borderRadius: "0 0 10px 10px", padding: "10px 14px", marginBottom: 3, border: `1px solid ${CARD_BD}`, borderTop: "none" }}>
+              <div style={{ display: "flex", justifyContent: "space-around" }}>
+                {[["Avg Time", entry.avgTime], ["Streak", entry.streak + "d"], ["Status", entry.status]].map(([l, v], j) => (
+                  <div key={j} style={{ textAlign: "center" }}>
+                    <p style={{ color: TXT2, fontSize: 10, margin: "0 0 2px" }}>{l}</p>
+                    <p style={{ color: l === "Status" ? STATUS_COLORS[v] || TXT : TXT, fontSize: 14, fontWeight: 700, margin: 0 }}>{v}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function WalletScreen() {
+  const btcAmount = (3 / BTC_PRICE).toFixed(6);
+  return (
+    <div>
+      <h2 style={{ color: TXT, fontSize: 24, fontWeight: 800, margin: "16px 0 12px" }}>Wallet</h2>
+      <div style={{ ...goldCardStyle, textAlign: "center", padding: 24 }}>
+        <p style={{ color: "rgba(255,255,255,0.7)", fontSize: 11, fontWeight: 600, textTransform: "uppercase", letterSpacing: 1, margin: "0 0 6px" }}>Total Bitcoin balance</p>
+        <p style={{ color: WHITE, fontSize: 38, fontWeight: 800, margin: "0 0 4px", textShadow: "0 2px 8px rgba(0,0,0,0.2)" }}>{btcAmount}</p>
+        <p style={{ color: "rgba(255,255,255,0.8)", fontSize: 15 }}>$3.00 USD</p>
+      </div>
+      <div style={card}>
+        <p style={{ ...label, margin: "0 0 10px" }}>Allocation breakdown</p>
+        <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
+          <span style={{ color: TXT2, fontSize: 14 }}>Membership allocation</span>
+          <span style={{ color: TXT, fontSize: 14, fontWeight: 600 }}>{btcAmount} BTC</span>
+        </div>
+        <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8 }}>
+          <span style={{ color: TXT2, fontSize: 14 }}>Draw winnings</span>
+          <span style={{ color: TXT, fontSize: 14, fontWeight: 600 }}>0.000000 BTC</span>
+        </div>
+        <div style={{ height: 1, background: CARD_BD, margin: "6px 0" }} />
+        <div style={{ display: "flex", justifyContent: "space-between" }}>
+          <span style={{ color: TXT, fontSize: 15, fontWeight: 700 }}>Total</span>
+          <span style={{ color: TXT, fontSize: 15, fontWeight: 700 }}>{btcAmount} BTC</span>
+        </div>
+      </div>
+      <div style={{ ...card, background: `${ORANGE}04`, border: `1px solid ${ORANGE}15` }}>
+        <p style={{ color: TXT, fontSize: 15, fontWeight: 600, margin: "0 0 4px" }}>Voucher status</p>
+        <p style={{ color: TXT2, fontSize: 13, margin: "0 0 10px", lineHeight: 1.5 }}>Your Bitcoin is held as a membership voucher. Complete KYC to convert to TreasuryCoin and enable withdrawals.</p>
+        <button style={{ background: "transparent", color: ORANGE, border: `2px solid ${ORANGE}`, borderRadius: 12, padding: "12px 20px", fontSize: 14, fontWeight: 600, cursor: "pointer", width: "100%", textAlign: "center" }}>Complete KYC</button>
+      </div>
+      <div style={card}>
+        <p style={{ ...label, margin: "0 0 8px" }}>Transaction history</p>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 0", borderBottom: `1px solid ${CARD_BD}` }}>
+          <div>
+            <p style={{ color: TXT, fontSize: 14, fontWeight: 600, margin: 0 }}>Membership allocation</p>
+            <p style={{ color: TXT2, fontSize: 12, margin: 0 }}>Today</p>
+          </div>
+          <span style={{ color: GREEN, fontSize: 14, fontWeight: 600 }}>+{btcAmount} BTC</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ProfileScreen({ user }) {
+  const currentStatus = user.status || "Bronze";
+  const streak = user.streak || (user.quizDone ? 1 : 0);
+  return (
+    <div>
+      <h2 style={{ color: TXT, fontSize: 24, fontWeight: 800, margin: "16px 0 12px" }}>Profile</h2>
+      <div style={{ ...card, display: "flex", alignItems: "center", gap: 14 }}>
+        <div style={{ width: 52, height: 52, borderRadius: 26, background: ORANGE, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22, fontWeight: 700, color: WHITE }}>C</div>
+        <div style={{ flex: 1 }}>
+          <p style={{ color: TXT, fontSize: 17, fontWeight: 700, margin: 0 }}>ClubCoin Member</p>
+          <p style={{ color: TXT2, fontSize: 13, margin: 0 }}>Member since Feb 2026</p>
+        </div>
+        <div style={{ background: `${STATUS_COLORS[currentStatus]}15`, borderRadius: 8, padding: "4px 10px" }}>
+          <p style={{ color: STATUS_COLORS[currentStatus], fontSize: 12, fontWeight: 700, margin: 0 }}>{currentStatus}</p>
+        </div>
+      </div>
+      <div style={card}>
+        <p style={{ ...label, margin: "0 0 10px" }}>Stats</p>
+        {[["Quizzes completed", user.quizDone ? "1" : "0"], ["Best score", user.quizDone ? `${user.lastScore}/10` : "--"], ["Best avg time", user.avgTime || "--"], ["Current streak", `${streak} day${streak !== 1 ? "s" : ""}`], ["Status tier", currentStatus], ["Highest multiplier", `${user.multiplier}x`], ["Total entries earned", `${Math.round(user.entries * user.multiplier)}`]].map(([l, v], i) => (
+          <div key={i} style={{ display: "flex", justifyContent: "space-between", padding: "8px 0", borderBottom: i < 6 ? `1px solid ${CARD_BD}` : "none" }}>
+            <span style={{ color: TXT2, fontSize: 13 }}>{l}</span>
+            <span style={{ color: l === "Status tier" ? (STATUS_COLORS[v] || TXT) : TXT, fontSize: 13, fontWeight: 600 }}>{v}</span>
+          </div>
+        ))}
+      </div>
+      {["Account settings", "Complete KYC", "Help & FAQ", "Terms of service", "Privacy policy"].map((item, i) => (
+        <div key={i} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 14px", borderBottom: `1px solid ${CARD_BD}`, cursor: "pointer" }}>
+          <span style={{ color: TXT, fontSize: 14 }}>{item}</span>
+          <svg width="14" height="14" fill="none" stroke={TXT2} strokeWidth="2" strokeLinecap="round"><polyline points="5,2 11,7 5,12"/></svg>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ============ MAIN APP ============
+
+function ClubCoinApp() {
+  const [screen, setScreen] = useState("onboarding");
+  const [tab, setTab] = useState("home");
+  const [user, setUser] = useState({ entries: 10, multiplier: 1.0, rank: 47, quizDone: false, lastScore: 0, streak: 0, status: "Bronze", avgTime: null });
+
+  const handleQuizComplete = useCallback((score, multiplier, goldHits, avgTime) => {
+    let status = "Bronze";
+    if (score >= 9) status = "Gold";
+    else if (score >= 7) status = "Silver";
+    setUser(u => ({ ...u, quizDone: true, lastScore: score, multiplier, rank: Math.max(1, Math.round(47 - score * 4)), entries: u.entries + 2, streak: 1, status, avgTime: avgTime + "s" }));
+    setTab("home");
+  }, []);
+
+  const now = new Date();
+  const timeStr = `${now.getHours()}:${String(now.getMinutes()).padStart(2, "0")}`;
+
+  return (
+    <div style={{ background: "#E8E8EE", minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
+      <div style={{ width: 390, maxWidth: "100%", height: 844, margin: "0 auto", background: BG, backgroundImage: "linear-gradient(rgba(0,0,0,0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(0,0,0,0.03) 1px, transparent 1px)", backgroundSize: "20px 20px", borderRadius: 44, overflow: "hidden", fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif", position: "relative", display: "flex", flexDirection: "column", border: "3px solid #C8C8D0", boxShadow: "0 25px 80px rgba(0,0,0,0.12), 0 4px 20px rgba(0,0,0,0.06)" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "14px 28px 6px", fontSize: 14, fontWeight: 600, color: TXT, flexShrink: 0 }}>
+          <span>{timeStr}</span>
+          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <svg width="16" height="12" fill={TXT}><rect x="0" y="4" width="3" height="8" rx="0.5" opacity="0.3"/><rect x="4.5" y="2.5" width="3" height="9.5" rx="0.5" opacity="0.5"/><rect x="9" y="1" width="3" height="11" rx="0.5" opacity="0.8"/><rect x="13" y="0" width="3" height="12" rx="0.5"/></svg>
+            <svg width="22" height="12" fill="none" stroke={TXT} strokeWidth="1.2"><rect x="0.5" y="0.5" width="18" height="11" rx="2"/><rect x="19.5" y="3.5" width="2" height="5" rx="0.5" fill={TXT}/><rect x="2" y="2" width="12" height="8" rx="1" fill={GREEN}/></svg>
+          </div>
+        </div>
+
+        <div style={{ flex: 1, overflow: "auto", padding: "0 20px 100px", WebkitOverflowScrolling: "touch" }}>
+          {screen === "onboarding" && <OnboardingScreen onGetStarted={() => setScreen("payment")} />}
+          {screen === "payment" && <PaymentScreen onComplete={() => setScreen("main")} />}
+          {screen === "main" && tab === "home" && <HomeScreen user={user} onStartQuiz={() => setTab("quiz")} />}
+          {screen === "main" && tab === "quiz" && <QuizScreen onComplete={handleQuizComplete} />}
+          {screen === "main" && tab === "draw" && <DrawScreen user={user} />}
+          {screen === "main" && tab === "wallet" && <WalletScreen />}
+          {screen === "main" && tab === "profile" && <ProfileScreen user={user} />}
+        </div>
+
+        {screen === "main" && tab !== "quiz" && (
+          <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, display: "flex", justifyContent: "space-around", alignItems: "center", padding: "10px 8px 30px", background: WHITE, borderTop: "1px solid rgba(0,0,0,0.04)", boxShadow: "0 -2px 12px rgba(0,0,0,0.03)", flexShrink: 0 }}>
+            {[{ id: "home", label: "Home" }, { id: "quiz", label: "Quiz" }, { id: "draw", label: "Draws" }, { id: "wallet", label: "Wallet" }, { id: "profile", label: "Profile" }].map(t => (
+              <button key={t.id} onClick={() => setTab(t.id)} style={{ background: tab === t.id ? `${ORANGE}08` : "none", border: "none", display: "flex", flexDirection: "column", alignItems: "center", gap: 3, cursor: "pointer", padding: "8px 14px", borderRadius: 14 }}>
+                <TabIcon name={t.id} active={tab === t.id} />
+                <span style={{ color: tab === t.id ? ORANGE : "#B0B0C0", fontSize: 10, fontWeight: 600 }}>{t.label}</span>
+                {tab === t.id && <div style={{ width: 4, height: 4, borderRadius: 2, background: ORANGE, marginTop: -1 }} />}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div style={{ position: "absolute", bottom: 8, left: "50%", transform: "translateX(-50%)", width: 134, height: 5, background: "#C8C8D0", borderRadius: 3 }} />
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<ClubCoinApp />);
+</script>
+</body>
+</html>
